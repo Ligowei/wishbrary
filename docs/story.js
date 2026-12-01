@@ -3,17 +3,17 @@
    背景（空景）＋ 車流／行人 ＋ 阿墨逐格動畫 ＋ 雨 ＋ 鏡頭推移
    規則：素材面向右，只會從左往右移動；面向左，只會從右往左；正面／背面不限。 */
 const Story=(()=>{
-const ACTOR_META={"cat-B6-stand":{"w":392,"h":356,"n":6,"m":0.356},"dog-B6-stand":{"w":368,"h":364,"n":6,"m":0.7},"dog-B5-wait":{"w":322,"h":347,"n":6,"m":0.6673076923076923},"cat-B5-wait":{"w":359,"h":314,"n":6,"m":0.314},"cat-B4-idle":{"w":228,"h":341,"n":8,"m":0.341},"dog-B4-idle":{"w":175,"h":369,"n":8,"m":0.7096153846153846},"dog-B3-sit":{"w":368,"h":328,"n":6,"m":0.6307692307692307},"cat-B3-sit":{"w":371,"h":294,"n":6,"m":0.294},"dog-B2-away":{"w":118,"h":346,"n":8,"m":0.6653846153846154},"cat-B2-away":{"w":207,"h":304,"n":8,"m":0.304},"cat-B1-walk":{"w":329,"h":274,"n":8,"m":0.274},"dog-B1-walk":{"w":360,"h":314,"n":8,"m":0.6038461538461538},"dog-B7-door":{"w":414,"h":353,"n":6,"m":0.6788461538461539},"cat-B7-door":{"w":403,"h":309,"n":6,"m":0.309},"ped0":{"w":135,"h":234,"n":4},"ped1":{"w":144,"h":234,"n":4},"ped2":{"w":141,"h":241,"n":4},"ped3":{"w":98,"h":235,"n":4},"ped4":{"w":145,"h":232,"n":4},"ped5":{"w":113,"h":235,"n":4},"scooter-green":{"w":262,"h":308,"n":1},"scooter-cream":{"w":276,"h":300,"n":1},"car-silver":{"w":399,"h":180,"n":1},"car-blue":{"w":360,"h":180,"n":1}};
+const ACTOR_META={"cat-B6-stand":{"w":392,"h":356,"n":6,"m":0.356},"dog-B6-stand":{"w":368,"h":364,"n":6,"m":0.7},"dog-B5-wait":{"w":322,"h":347,"n":6,"m":0.6673076923076923},"cat-B5-wait":{"w":356,"h":314,"n":6,"m":0.314},"cat-B4-idle":{"w":227,"h":341,"n":8,"m":0.341},"dog-B4-idle":{"w":175,"h":369,"n":8,"m":0.7096153846153846},"dog-B3-sit":{"w":368,"h":328,"n":6,"m":0.6307692307692307},"cat-B3-sit":{"w":377,"h":294,"n":6,"m":0.294},"dog-B2-away":{"w":113,"h":346,"n":8,"m":0.6653846153846154},"cat-B2-away":{"w":206,"h":304,"n":8,"m":0.304},"cat-B1-walk":{"w":322,"h":274,"n":8,"m":0.274},"dog-B1-walk":{"w":354,"h":314,"n":8,"m":0.6038461538461538},"dog-B7-door":{"w":412,"h":353,"n":6,"m":0.6788461538461539},"cat-B7-door":{"w":403,"h":309,"n":6,"m":0.309},"ped0":{"w":135,"h":234,"n":4},"ped1":{"w":144,"h":234,"n":4},"ped2":{"w":141,"h":241,"n":4},"ped3":{"w":98,"h":235,"n":4},"ped4":{"w":145,"h":232,"n":4},"ped5":{"w":113,"h":235,"n":4},"scooter-green":{"w":262,"h":308,"n":1},"scooter-cream":{"w":276,"h":300,"n":1},"car-silver":{"w":399,"h":180,"n":1},"car-blue":{"w":360,"h":180,"n":1}};
 const BASE='assets/story/';
 /* 各場景的透視：vpy＝地平線、k＝每公尺像素係數（地面 y 處每公尺 = (y-vpy)*k） */
 const PLATES={
   A1:{src:'plates/A1-crossroads.webp',w:1920,h:1080,vpy:555,k:.856,rain:1},
   A2:{src:'plates/A2-alley.webp',w:1536,h:1024,vpy:390,k:.483,rain:.8},
   A3:{src:'plates/A3-approach.webp',w:1536,h:1024,vpy:445,k:.666,rain:.6},
-  A4:{src:'plates/A4-door.webp',w:1536,h:1024,vpy:506,k:.91,rain:.4},
-  A5:{src:'plates/A5-door-crack.webp',w:1536,h:1024,vpy:506,k:.91,rain:.4},
-  A5b:{src:'plates/A5b-door-half.webp',w:1536,h:1024,vpy:506,k:.91,rain:.4},
-  A6:{src:'plates/A6-door-open.webp',w:1536,h:1024,vpy:506,k:.91,rain:.4}
+  A4:{src:'plates/A4-door.webp',w:1536,h:1024,vpy:506,k:.91,rain:.4,group:'door'},
+  A5:{src:'plates/A5-door-crack.webp',w:1536,h:1024,vpy:506,k:.91,rain:.4,group:'door'},
+  A5b:{src:'plates/A5b-door-half.webp',w:1536,h:1024,vpy:506,k:.91,rain:.4,group:'door'},
+  A6:{src:'plates/A6-door-open.webp',w:1536,h:1024,vpy:506,k:.91,rain:.4,group:'door'}
 };
 /* 路口右側豆漿店的柱子：車子從它後面經過 */
 const OCC_A1=[[1386,0],[1920,0],[1920,846],[1526,814],[1521,836],[1386,836]];
@@ -65,12 +65,15 @@ function drawSprite(s,key,frame,x,y,meters,{alpha=1,reflect=true,shadow=true,lif
   ctx.restore();return {x:x-w/2,y:y-h,w,h};
 }
 function drawAmo(s){
-  if(!amo||!amo.visible||amo.scene!==s.key)return;
+  if(!amo||!amo.visible||(amo.scene!==s.key&&!(s.p.group&&PLATES[amo.scene]&&PLATES[amo.scene].group===s.p.group)))return;
   const p=amo.pose;if(!p)return;
   const key=SHEETS[amo.who][p.sheet],m=ACTOR_META[key];
   const f=poseFrame(p);
+  /* 走路循環做格間溶接：下一格以小比例疊上，讓不一致的 AI 逐格看起來連續 */
+  let blend=null;if(p.loop&&p.frames.length>3){const ph=(T-p.start)*p.fps;const fr=ph-Math.floor(ph);const nx=p.frames[(Math.floor(ph)+1)%p.frames.length];if(nx!==f)blend={f:nx,a:Math.max(0,fr-.35)*.9}}
   const breathe=(p.sheet==='idle'||p.hold)&&!reduced?1+Math.sin(T*2.3)*.008:1;
   const b=drawSprite(s,key,f,amo.x,amo.y,m.m*BOOST[amo.who]*breathe,{lift:(LIFT[s.key]||.06)});
+  if(blend&&blend.a>0)drawSprite(s,key,blend.f,amo.x,amo.y,m.m*BOOST[amo.who]*breathe,{lift:(LIFT[s.key]||.06),alpha:blend.a,shadow:false,reflect:false});
   if(b){amo.box=b;
     if(glow>0){const cx=b.x+b.w*(amo.who==='cat'?.72:.2),cy=b.y+b.h*.42,r=b.h*.5;const g=ctx.createRadialGradient(cx,cy,0,cx,cy,r);g.addColorStop(0,`rgba(255,214,140,${.55*glow})`);g.addColorStop(1,'rgba(255,214,140,0)');ctx.save();ctx.globalCompositeOperation='lighter';ctx.fillStyle=g;ctx.fillRect(cx-r,cy-r,r*2,r*2);ctx.restore()}}
 }
@@ -115,22 +118,24 @@ function sceneTransform(s){
   const sway=reduced||calm?0:1;
   return [z,ox+Math.sin(T*.55)*2*sway*dpr,oy+Math.sin(T*.8)*1.5*sway*dpr];
 }
-function drawScene(s,alpha){
-  const bg=pic(s.key);if(!bg)return;
+function drawScene(s,alpha,withAmo=true){
+  const bg=pic(s.key);if(!bg)return false;
   const [z,ox,oy]=sceneTransform(s);s.tf=[z,ox,oy];
   ctx.save();ctx.globalAlpha=alpha;ctx.setTransform(z,0,0,z,ox,oy);
   ctx.drawImage(bg,0,0,s.p.w,s.p.h);
   const actors=[];
   if(s.key==='A1')drawCrowd(s,actors);
-  if(amo&&amo.scene===s.key)actors.push({y:amo.y,draw:()=>drawAmo(s)});
+  if(withAmo&&amo&&amo.scene===s.key)actors.push({y:amo.y,draw:()=>drawAmo(s)});
   actors.sort((a,b)=>a.y-b.y).forEach(a=>a.draw());
   if(light>0&&/^A[456]/.test(s.key)){const g=ctx.createRadialGradient(532,720,10,532,720,520);g.addColorStop(0,`rgba(255,190,110,${.32*light})`);g.addColorStop(1,'rgba(255,190,110,0)');ctx.globalCompositeOperation='lighter';ctx.fillStyle=g;ctx.fillRect(0,0,s.p.w,s.p.h);ctx.globalCompositeOperation='source-over'}
-  ctx.restore();
+  ctx.restore();return true;
 }
 function render(){
   ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#0b0d0e';ctx.fillRect(0,0,W,H);
-  if(scene)drawScene(scene,1);
-  if(fade&&fade.from){const a=1-Math.min(1,fade.t/fade.dur);if(a>0)drawScene(fade.from,a)}
+  const same=fade&&fade.from&&fade.from.p.group&&fade.from.p.group===(scene&&scene.p.group);
+  if(scene&&!drawScene(scene,1,!same)&&fade&&fade.from)drawScene(fade.from,1,!same); // 新圖還沒載好就先留住舊圖，不閃黑
+  if(fade&&fade.from){const a=1-Math.min(1,fade.t/fade.dur);if(a>0)drawScene(fade.from,a,!same)}
+  if(same&&amo&&amo.visible){const [z,ox,oy]=scene.tf||sceneTransform(scene);ctx.save();ctx.setTransform(z,0,0,z,ox,oy);drawAmo(scene);ctx.restore()}
   // 雨（前景，不跟鏡頭推移）
   const r=scene?scene.p.rain:0;
   if(r>0){ctx.setTransform(1,0,0,1,0,0);ctx.strokeStyle='rgba(225,232,240,1)';ctx.lineWidth=1.1*dpr;
@@ -172,7 +177,7 @@ function walkTo(x,y,speedMps,id,{ease:e=false}={}){
 }
 function camTo(z,cx,cy,secs,id){if(reduced||calm){Object.assign(scene.cam,{z,cx,cy});return Promise.resolve()}
   return new Promise(res=>{scene.tw={z0:scene.cam.z,cx0:scene.cam.cx,cy0:scene.cam.cy,z1:z,cx1:cx,cy1:cy,t:0,d:secs,res}}).then(()=>guard(id))}
-function cut(key,dur=.9){const from=scene;scene=mkScene(key);fade=from&&!reduced&&dur>0?{from,t:0,dur}:null}
+async function cut(key,dur=.9){await load(key,PLATES[key].src);const from=scene;scene=mkScene(key);if(from&&from.p.group&&from.p.group===scene.p.group)scene.cam=from.cam;fade=from&&!reduced&&dur>0?{from,t:0,dur}:null}
 function say(text,{interlude=true}={}){ui.caption.textContent=text;ui.caption.classList.toggle('interlude',interlude&&!reduced)}
 function sound(k){try{storySound.play(k)}catch{}}
 /* 減少動態：每一拍都停下來等「下一幕」 */
@@ -189,19 +194,19 @@ const line=(cat,dog)=>amo.who==='dog'?dog:cat;
 async function script(id){
   const S=SHEETS[amo.who];
   /* 1 路口 */
-  cut('A1',0);say('雨夜裡，你在十字路口停了一下。');sound('crossroads');
+  await cut('A1',0);say('雨夜裡，你在十字路口停了一下。');sound('crossroads');
   for(let i=0;i<4;i++)addWalker(true);
   addVehicle('scooter-green',.4);addVehicle('scooter-cream',1.5);addVehicle('car-silver',3.2);
   await beat(2600,id);
   amo.scene='A1';amo.visible=true;amo.x=-160;amo.y=940;
-  setPose('walk',[0,1,2,3,4,5,6,7],10);say(line('路燈下，一雙琥珀色的眼睛走了過來。','路燈下，一隻黑狗搖著尾巴，小跑步過來。'));sound('look');
-  await walkTo(560,934,1.0,id);
+  setPose('walk',[0,1,2,3,4,5,6,7],amo.who==='dog'?8:10);say(line('路燈下，一雙琥珀色的眼睛走了過來。','路燈下，一隻黑狗搖著尾巴，小跑步過來。'));sound('look');
+  await walkTo(560,934,amo.who==='dog'?.8:1.0,id);
   await setPose('sit',[0,1,2,3,4,5],7,{loop:false});guard(id);
   say(line('牠在你腳邊坐下，抬頭看你。','牠在你腳邊坐下，抬頭看你，舌頭還吐著。'));
   await beat(1500,id);
   await setPose('sit',[5,4,3,2,1],9,{loop:false});guard(id);
-  setPose('walk',[0,1,2,3,4,5,6,7],10);say(line('阿墨沿著斑馬線往前走了幾步。','阿墨沿著斑馬線往前跑了幾步。'));sound('step');
-  await walkTo(985,872,1.0,id);
+  setPose('walk',[0,1,2,3,4,5,6,7],amo.who==='dog'?8:10);say(line('阿墨沿著斑馬線往前走了幾步。','阿墨沿著斑馬線往前跑了幾步。'));sound('step');
+  await walkTo(985,872,amo.who==='dog'?.8:1.0,id);
   await setPose('wait',[0,1,2,3],8,{loop:false});guard(id);
   amo.pose.hold=true;
   say(line('阿墨回過頭：「還沒想好嗎？那就先來坐坐。」','阿墨回過頭：「還沒想好嗎？那就先來坐坐！」'),{interlude:false});sound('wait');
@@ -210,32 +215,40 @@ async function script(id){
   setPose('away',[0,1,2,3,4,5,6,7],9);say('你跟著阿墨，走向巷子深處。');
   const go=walkTo(1010,628,1.0,id);
   if(!reduced){camTo(1.5,990,610,3.2,id).catch(()=>{});await sleep(2700,id)}else await go;
-  /* 2 窄巷 */
-  cut('A2',.55);amo.scene='A2';amo.x=790;amo.y=1010;amo.tw=null;
-  setPose('away',[0,1,2,3,4,5,6,7],9);say('你跟著阿墨拐進窄巷。');sound('turn');
-  camTo(1.28,840,520,3.9,id).catch(()=>{});
-  await walkTo(842,585,0.9,id);
+  /* 2 窄巷：放慢、在巷口停一拍 */
+  await cut('A2',1.3);amo.scene='A2';amo.x=790;amo.y=1010;amo.tw=null;
+  setPose('idle',[0,0,1,0],3);say('你跟著阿墨拐進窄巷。');sound('turn');
+  await beat(1300,id);
+  setPose('away',[0,1,2,3,4,5,6,7],7);
+  camTo(1.28,840,520,7.5,id).catch(()=>{});
+  await walkTo(842,585,0.42,id);
   /* 3 巷底的門 */
-  cut('A3',.55);amo.scene='A3';amo.x=760;amo.y=1060;amo.tw=null;
-  say('巷子深處，還亮著一盞燈。');sound('approach');
-  camTo(1.55,790,560,3.6,id).catch(()=>{});
-  await walkTo(800,775,0.9,id);
-  /* 4 門前 */
-  cut('A4',.4);amo.scene='A4';amo.tw=null;
+  await cut('A3',1.4);amo.scene='A3';amo.x=760;amo.y=1060;amo.tw=null;
+  setPose('idle',[0,0,1,0],3);say('巷子深處，還亮著一盞燈。');sound('approach');
+  await beat(1400,id);
+  setPose('away',[0,1,2,3,4,5,6,7],7);
+  camTo(1.5,790,560,6.5,id).catch(()=>{});
+  await walkTo(800,775,0.42,id);
+  /* 4 門前：先停下，再碰門 */
+  await cut('A4',1.2);amo.scene='A4';amo.tw=null;
   const doorX=amo.who==='cat'?292:792;
   amo.x=amo.who==='cat'?430:900;amo.y=1090;
-  setPose('away',[0,1,2,3,4,5,6,7],9);
-  await walkTo(doorX,806,0.8,id);
+  setPose('away',[0,1,2,3,4,5,6,7],7);
+  await walkTo(doorX,806,0.38,id);
+  setPose('idle',[0,0,1,0],3);
+  await beat(1200,id);
   say(line('阿墨踮起前腳，頸上的鑰匙輕輕碰了一下木門。','阿墨用鼻子頂了頂木門，平安鎖輕輕響了一聲。'));sound('key');
-  setPose('door',[0,1,2,3,4,5],5,{loop:false});
-  await sleep(600,id);glowTo(1,.5);await sleep(900,id);glowTo(0,.8);
-  /* 門一格一格打開 */
-  cut('A5',.45);amo.scene='A5';say('一線暖光落在門檻上。');sound('crack');lightTo(.5,.6);
-  await beat(800,id);
-  cut('A5b',.5);amo.scene='A5b';lightTo(.8,.6);await sleep(700,id);
-  cut('A6',.6);amo.scene='A6';lightTo(1,.8);
-  await new Promise(r=>{const p=amo.pose;if(!p.done)r();else{const d=p.done;p.done=()=>{d();r()}}});guard(id);
-  setPose('idle',[0,0,1,0,0,2,3,2,0,0,4,5,6,7],6);
+  const touched=setPose('door',[0,1,2,3,4,5],3.2,{loop:false});
+  await sleep(1100,id);glowTo(.45,.9);await sleep(1200,id);glowTo(0,1.4);
+  /* 門慢慢打開：同一個鏡位的四張圖連續溶接，角色不重畫 */
+  await cut('A5',1.6);amo.scene='A5';say('一線暖光落在門檻上。');sound('crack');lightTo(.45,1.6);
+  await sleep(1700,id);
+  await cut('A5b',1.6);amo.scene='A5b';lightTo(.7,1.6);
+  await sleep(1700,id);
+  await cut('A6',1.8);amo.scene='A6';lightTo(.9,1.8);
+  await touched;guard(id);
+  await sleep(900,id);
+  setPose('idle',[0,0,1,0,0,2,3,2,0,0,4,5,6,7],5);
   say(line('阿墨在門邊等你。','阿墨坐在門邊，尾巴掃著地板等你。'),{interlude:false});sound('door');
   await waitForGo('走進書房',id);
   /* 5 進門 */
@@ -269,7 +282,7 @@ async function start(who,isReduced,done){
   const S=Object.values(SHEETS[who]);
   await preload(['A1',...S,'ped0','ped1','ped2','ped3','ped4','ped5','scooter-green','scooter-cream','car-silver']);
   if(id!==run)return;
-  preload(['A2','A3','A4','A5','A5b','A6']);
+  preload(['A2','A3','A4','A5','A5b','A6']); // 先在背景載入後面的場景
   last=performance.now();raf=requestAnimationFrame(tick);
   try{await script(id)}catch(e){if(!(e instanceof Stop))console.error(e)}
 }

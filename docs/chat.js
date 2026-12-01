@@ -135,7 +135,7 @@ function pickReply(text,version){
 /* ================= 狀態 ================= */
 const S={active:false,mode:null,phase:null,user:0,warm:0,shortStreak:0,tally:{},said:[],typed:[],recent:[],busy:false,seq:0,door:null,suggested:null,crisis:false};
 function companion(){try{return localStorage.getItem('wishbrary.companion')==='dog'?'dog':'cat'}catch{return 'cat'}}
-function setCompanion(v){try{localStorage.setItem('wishbrary.companion',v==='dog'?'dog':'cat')}catch{}document.body.dataset.pal=v==='dog'?'dog':'cat';const fa=document.getElementById('farewell-amo');if(fa)fa.src='assets/story/companion-'+(v==='dog'?'dog':'cat')+'.webp'}
+function setCompanion(v){try{localStorage.setItem('wishbrary.companion',v==='dog'?'dog':'cat')}catch{}document.body.dataset.pal=v==='dog'?'dog':'cat';const fa=document.getElementById('farewell-amo');if(fa)fa.src='assets/story/companion-'+(v==='dog'?'dog':'cat')+'.webp';applyName(document.body)}
 const L=()=>SCRIPT[companion()];
 const q$=s=>document.querySelector(s);
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -329,8 +329,21 @@ function doorQuestion(onDone){
   box.append(line,row);box.classList.remove('hidden');row.querySelector('button').focus({preventScroll:true});
 }
 
-window.Chat={start:startChat,startFree,cardChosen,openCards,doorQuestion,companion,setCompanion,isCrisis,
+/* ===== 名字：貓叫阿墨、狗叫黑糖。句庫與網頁照寫「阿墨」，顯示時依角色替換 ===== */
+const NAME={cat:'阿墨',dog:'黑糖'};
+function swapText(t){const want=NAME[companion()],other=want==='阿墨'?'黑糖':'阿墨';return t.includes(other)?t.split(other).join(want):t}
+function applyName(root){
+  if(!root)return;
+  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement&&n.parentElement.closest('[data-fixed-name],script,style,textarea')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+  const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
+  nodes.forEach(n=>{const v=swapText(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v});
+  const els=root.querySelectorAll?[root,...root.querySelectorAll('[aria-label],[alt],[placeholder],[title]')]:[];
+  els.forEach(el=>{if(!el.getAttribute||el.closest('[data-fixed-name]'))return;['aria-label','alt','placeholder','title'].forEach(a=>{const v=el.getAttribute(a);if(v){const w=swapText(v);if(w!==v)el.setAttribute(a,w)}})});
+}
+new MutationObserver(list=>{for(const m of list){if(m.type==='characterData')applyName(m.target.parentElement);else m.addedNodes.forEach(n=>n.nodeType===1?applyName(n):n.nodeType===3&&applyName(n.parentElement))}}).observe(document.body,{childList:true,subtree:true,characterData:true});
+window.Chat={name:()=>NAME[companion()],start:startChat,startFree,cardChosen,openCards,doorQuestion,companion,setCompanion,isCrisis,
   active:()=>S.active&&S.mode==='flow',suggested:()=>S.suggested,resetDoor:()=>{S.door=null},
   _pick:(t,v)=>pickReply(t,v||companion()),_load:loadLibrary,_state:S};
 bind();
+applyName(document.body);
 loadLibrary();
