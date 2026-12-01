@@ -73,7 +73,7 @@ body[data-screen="farewell"] .room-bg{
   .guide-copy blockquote{margin:12px 0}
   .guide-actions{margin-top:16px}
   body[data-screen="home"] .room-bg{
-    background:linear-gradient(90deg,#101819da,#131c2091 55%,#141c204d),url('assets/story/guide/01.webp') 54% center/cover no-repeat
+    background:linear-gradient(90deg,#101819da,#131c2091 55%,#141c204d),url('assets/story/plates/A1-crossroads.webp') 50% center/cover no-repeat
   }
   .aurora-stage{aspect-ratio:1.4}
 }

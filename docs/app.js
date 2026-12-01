@@ -11,7 +11,9 @@ let recent=readStore('recent',[]);recent=Array.isArray(recent)?recent.filter(x=>
 let feedback=readStore('feedback',[]);feedback=Array.isArray(feedback)?feedback.slice(-50):[];
 let cat=0,screen='home',current=null,analysis=null,skippedBooks=new Set(),animationTimer=null,toastTimer=null;
 let magicFramesTimer=null;
-let reduced=readStore('reduced',false)||matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* 系統的「減少動態」只讓鏡頭不晃動；逐格動畫照常播放。只有在網站上手動按「減少動態」才完全靜止。 */
+const osCalm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let reduced=readStore('reduced',false);
 function toast(message){clearTimeout(toastTimer);$('#toast').textContent=message;$('#toast').classList.add('show');toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),3500)}
 function syncCount(){$('#saved-count').textContent=saved.length}
 function setMotion(){document.body.classList.toggle('still',!!reduced);$('#motion-toggle').setAttribute('aria-pressed',String(!!reduced));$('#motion-toggle').innerHTML=`${reduced?'◍':'◌'} <span>${reduced?'已減少動態':'微光動態'}</span>`}
@@ -34,7 +36,7 @@ function startGuide(){
   $('#guide-door').classList.add('hidden');Chat.resetDoor();
   $('#guide-cat').classList.add('hidden');$('#guide-next').classList.add('hidden');
   showScreen('guide');syncGuideButtons();
-  Story.start(Chat.companion(),reduced,()=>{if(!reduced)$('#welcome-screen').classList.add('room-arrival');enterRoom()});
+  Story.start(Chat.companion(),reduced?2:(osCalm?1:0),()=>{if(!reduced)$('#welcome-screen').classList.add('room-arrival');enterRoom()});
 }
 function syncGuideButtons(){
   $('#guide-sound').setAttribute('aria-pressed',String(storySound.enabled));
@@ -42,7 +44,7 @@ function syncGuideButtons(){
   $('#guide-motion').setAttribute('aria-pressed',String(reduced));
   $('#guide-motion').textContent=reduced?'恢復動態':'減少動態';
 }
-function scheduleGuide(){Story.setReduced(reduced);syncGuideButtons()}
+function scheduleGuide(){Story.setReduced(reduced?2:(osCalm?1:0));syncGuideButtons()}
 $('#guide-next').onclick=()=>Story.next();
 $('#guide-cat').onclick=()=>{
   $('#guide-cat').classList.add('hidden');$('#guide-next').classList.add('hidden');$('#guide-caption').textContent='';
@@ -117,7 +119,7 @@ function showAuroraFrame(index){
 }
 function startMagic(){
   if(reduced){finishMagic();return}
-  $('#aurora-frames').innerHTML=AURORA.map((_,i)=>'<img src="assets/story/aurora-'+(i+1)+'.webp" alt="">').join('');
+  $('#aurora-frames').innerHTML=AURORA.map((_,i)=>'<img src="assets/story/aurora-'+Chat.companion()+'-'+(i+1)+'.webp" alt="">').join('');
   $('#magic-card').innerHTML=flowerHTML(cat);
   let index=0;
   showAuroraFrame(index);

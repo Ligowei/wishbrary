@@ -34,7 +34,7 @@ const pic=k=>img[k]&&img[k].i.complete&&img[k].i.naturalWidth?img[k].i:null;
 function preload(list){return Promise.all(list.map(k=>PLATES[k]?load(k,PLATES[k].src):load(k,'actors/'+k+'.webp')))}
 
 /* ---------- 狀態 ---------- */
-let cv,ctx,raf=0,run=0,last=0,T=0,dpr=1,W=0,H=0,reduced=false;
+let cv,ctx,raf=0,run=0,last=0,T=0,dpr=1,W=0,H=0,reduced=false,calm=false;
 let scene=null,fade=null;           // fade:{from,t,dur}
 let amo=null,walkers=[],vehicles=[],drops=[],light=0,glow=0,whiteout=0;
 let waitResolve=null,nextResolve=null,focusX=null;
@@ -112,7 +112,7 @@ function sceneTransform(s){
   if(W/H<p.w/p.h&&focusX!==null&&amo&&amo.scene===s.key)cx=focusX;
   let ox=W/2-cx*z,oy=H/2-s.cam.cy*z;
   ox=Math.min(0,Math.max(W-p.w*z,ox));oy=Math.min(0,Math.max(H-p.h*z,oy));
-  const sway=reduced?0:1;
+  const sway=reduced||calm?0:1;
   return [z,ox+Math.sin(T*.55)*2*sway*dpr,oy+Math.sin(T*.8)*1.5*sway*dpr];
 }
 function drawScene(s,alpha){
@@ -170,7 +170,7 @@ function walkTo(x,y,speedMps,id,{ease:e=false}={}){
   if(f&&Math.sign(x-amo.x)&&Math.sign(x-amo.x)!==f)console.warn('facing mismatch',key);
   return new Promise(res=>{amo.tw={x0:amo.x,y0:amo.y,x1:x,y1:y,t:0,d,res,ease:e}}).then(()=>guard(id));
 }
-function camTo(z,cx,cy,secs,id){if(reduced){Object.assign(scene.cam,{z,cx,cy});return Promise.resolve()}
+function camTo(z,cx,cy,secs,id){if(reduced||calm){Object.assign(scene.cam,{z,cx,cy});return Promise.resolve()}
   return new Promise(res=>{scene.tw={z0:scene.cam.z,cx0:scene.cam.cx,cy0:scene.cam.cy,z1:z,cx1:cx,cy1:cy,t:0,d:secs,res}}).then(()=>guard(id))}
 function cut(key,dur=.9){const from=scene;scene=mkScene(key);fade=from&&!reduced&&dur>0?{from,t:0,dur}:null}
 function say(text,{interlude=true}={}){ui.caption.textContent=text;ui.caption.classList.toggle('interlude',interlude&&!reduced)}
@@ -261,7 +261,7 @@ function setup(){
   for(let i=0;i<190;i++)drops.push({x:Math.random()*1.2,y:Math.random(),l:12+Math.random()*24,v:.8+Math.random()*.6,a:.07+Math.random()*.15});
 }
 async function start(who,isReduced,done){
-  setup();stop();onFinish=done;reduced=!!isReduced;
+  setup();stop();onFinish=done;reduced=isReduced===2||isReduced===true;calm=isReduced===1;
   const id=++run;size();
   amo={who,visible:false,x:0,y:0,scene:null,pose:null,box:null};
   walkers=[];vehicles=[];light=0;glow=0;whiteout=0;focusX=null;scene=null;fade=null;
@@ -276,6 +276,6 @@ async function start(who,isReduced,done){
 function finish(){const cb=onFinish;stop();if(cb)cb()}
 function stop(){run++;if(raf)cancelAnimationFrame(raf);raf=0;waitResolve=null;nextResolve=null}
 function next(){if(waitResolve){const r=waitResolve;waitResolve=null;r();return}if(nextResolve){const r=nextResolve;nextResolve=null;r()}}
-function setReduced(v){reduced=!!v}
+function setReduced(v){reduced=v===2||v===true;calm=v===1}
 return {start,stop,next,setReduced,_state:()=>({amo,scene:scene&&scene.key,run})};
 })();
