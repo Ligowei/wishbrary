@@ -3,7 +3,7 @@
 body[data-screen="home"] .room-bg{
   background:linear-gradient(90deg,#121a1de8 0%,#11191e98 35%,#11191e1c 72%),
     linear-gradient(0deg,#101817c4,transparent 40%),
-    url('assets/story/guide/01.webp') 55% center/cover no-repeat;
+    url('assets/story/plates/A1-crossroads.webp') 50% center/cover no-repeat;
 }
 body[data-screen="home"] .vertical-poem{display:none}
 body[data-screen="farewell"] .room-bg{

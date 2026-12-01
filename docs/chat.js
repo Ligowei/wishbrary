@@ -135,7 +135,7 @@ function pickReply(text,version){
 /* ================= 狀態 ================= */
 const S={active:false,mode:null,phase:null,user:0,warm:0,shortStreak:0,tally:{},said:[],typed:[],recent:[],busy:false,seq:0,door:null,suggested:null,crisis:false};
 function companion(){try{return localStorage.getItem('wishbrary.companion')==='dog'?'dog':'cat'}catch{return 'cat'}}
-function setCompanion(v){try{localStorage.setItem('wishbrary.companion',v==='dog'?'dog':'cat')}catch{}document.body.dataset.pal=v==='dog'?'dog':'cat'}
+function setCompanion(v){try{localStorage.setItem('wishbrary.companion',v==='dog'?'dog':'cat')}catch{}document.body.dataset.pal=v==='dog'?'dog':'cat';const fa=document.getElementById('farewell-amo');if(fa)fa.src='assets/story/companion-'+(v==='dog'?'dog':'cat')+'.webp'}
 const L=()=>SCRIPT[companion()];
 const q$=s=>document.querySelector(s);
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -315,6 +315,7 @@ function bind(){
   /* 手機鍵盤：讓輸入框貼在鍵盤上方 */
   if(window.visualViewport){const vv=window.visualViewport;const fit=()=>{const kb=Math.max(0,window.innerHeight-vv.height-vv.offsetTop);document.documentElement.style.setProperty('--kb',kb+'px')};vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit)}
   document.body.dataset.pal=companion();
+  const fa=q$('#farewell-amo');if(fa)fa.src='assets/story/companion-'+companion()+'.webp';
   const img=q$('.clarify-paper img');if(img)img.src='assets/story/companion-'+companion()+'.webp';
 }
 

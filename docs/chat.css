@@ -68,3 +68,14 @@ body.still .flower-choice.suggested .flower,body.still .msg,body.still .chat-typ
 }
 .chat-form textarea{min-height:40px;height:40px;box-shadow:none;border-radius:0;width:100%}
 h1[tabindex="-1"]:focus,h2[tabindex="-1"]:focus{outline:none}
+
+/* ===== 分層引路（story.js） ===== */
+.story-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#guide-screen .cinema-rain,#guide-screen .cinema-door-light{display:none}
+#guide-screen .cinema-cat{position:absolute;left:0;top:0;transform:none;border-radius:50%;background:transparent;border:0;padding:0;z-index:6}
+#guide-screen .cinema-cat span{display:none}
+#guide-screen .cinema-cat::after{content:"";position:absolute;inset:-6%;border-radius:50%;border:1.5px solid #f0d6a0cc;animation:ring 1.8s ease-out infinite}
+@keyframes ring{0%{transform:scale(.82);opacity:.9}100%{transform:scale(1.3);opacity:0}}
+body.still #guide-screen .cinema-cat::after{animation:none;opacity:.8}
+.farewell-art{position:relative}
+.farewell-amo{position:absolute!important;right:17%;bottom:6%;width:22%!important;height:auto!important;object-fit:contain!important;filter:drop-shadow(0 10px 14px #0009)}

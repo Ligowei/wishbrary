@@ -16,7 +16,7 @@ function toast(message){clearTimeout(toastTimer);$('#toast').textContent=message
 function syncCount(){$('#saved-count').textContent=saved.length}
 function setMotion(){document.body.classList.toggle('still',!!reduced);$('#motion-toggle').setAttribute('aria-pressed',String(!!reduced));$('#motion-toggle').innerHTML=`${reduced?'◍':'◌'} <span>${reduced?'已減少動態':'微光動態'}</span>`}
 $('#motion-toggle').onclick=()=>{reduced=!reduced;writeStore('reduced',reduced);setMotion();if(reduced&&animationTimer)finishMagic();if(screen==='guide')scheduleGuide()};setMotion();syncCount();
-function showScreen(name,{focus=true}={}){if(screen==='magic'&&name!=='magic')leaveMagic();if(screen==='guide'&&name!=='guide'){clearTimeout(guideTimer);guideRun++;storySound.stop()}screen=name;document.body.dataset.screen=name;$$('.screen').forEach(s=>s.classList.toggle('hidden',s.id!==name+'-screen'));$$('nav button').forEach(b=>b.classList.remove('active'));$('#nav-'+(name==='saved'?'saved':name==='about'?'about':'home')).classList.add('active');if(name==='saved')renderSaved();window.scrollTo({top:0,behavior:'instant'});if(focus){const h=$('#'+name+'-screen').querySelector('h1,h2');if(h){h.setAttribute('tabindex','-1');h.focus({preventScroll:true})}}}
+function showScreen(name,{focus=true}={}){if(screen==='magic'&&name!=='magic')leaveMagic();if(screen==='guide'&&name!=='guide'){Story.stop();storySound.stop()}screen=name;document.body.dataset.screen=name;$$('.screen').forEach(s=>s.classList.toggle('hidden',s.id!==name+'-screen'));$$('nav button').forEach(b=>b.classList.remove('active'));$('#nav-'+(name==='saved'?'saved':name==='about'?'about':'home')).classList.add('active');if(name==='saved')renderSaved();window.scrollTo({top:0,behavior:'instant'});if(focus){const h=$('#'+name+'-screen').querySelector('h1,h2');if(h){h.setAttribute('tabindex','-1');h.focus({preventScroll:true})}}}
 function leaveMagic(){clearTimeout(animationTimer);clearInterval(magicFramesTimer);animationTimer=null;magicFramesTimer=null}
 function home(){leaveMagic();showScreen('home')}
 $('#home-link').onclick=e=>{e.preventDefault();home()};$('#nav-home').onclick=home;$('#nav-saved').onclick=()=>{leaveMagic();showScreen('saved')};$('#nav-about').onclick=()=>{leaveMagic();showScreen('about')};$('#footer-about').onclick=()=>{leaveMagic();showScreen('about')};$('#how-button').onclick=()=>pickCompanion('room');
@@ -28,105 +28,32 @@ $('#leave-room').onclick=()=>showScreen('farewell');
 $('#farewell-home').onclick=home;
 $('#farewell-result').onclick=()=>showScreen('result');
 
-const GUIDE = [
-  { art:'crossroads', caption:'雨夜裡，你在十字路口停了一下。', duration:1500 },
-  { art:'look', caption:'路燈下，一雙琥珀色的眼睛抬了起來。', dog:'路燈下，一隻黑狗搖著尾巴，抬頭看你。', duration:1100 },
-  { art:'step', caption:'阿墨沿著人行道往前走。', dog:'阿墨沿著人行道往前跑了幾步。', duration:670 },
-  { art:'wait', caption:'阿墨：「還沒想好嗎？那就先來坐坐。」', dog:'阿墨：「還沒想好嗎？那就先來坐坐！」', action:'跟上阿墨' },
-  { art:'turn', caption:'你跟著阿墨拐進窄巷。', duration:1280 },
-  { art:'approach', caption:'巷子深處，還亮著一盞燈。', duration:1200 },
-  { art:'key', caption:'鑰匙輕輕碰了一下木門。', dog:'阿墨用鼻子頂了頂木門，平安鎖輕輕響了一聲。', duration:880 },
-  { art:'crack', caption:'一線暖光落在門檻上。', duration:780 },
-  { art:'door', caption:'阿墨在門邊等你。', action:'走進書房' }
-];
-let guideIndex=0,guideTimer=null,guideRun=0,guidePending=false;
-const guideImages=[];
+/* ===== 引路：分層逐格動畫（story.js） ===== */
 function enterRoom(){showScreen('welcome')}
 function startGuide(){
-  const camera=$('#guide-camera');
-  if(!camera.children.length){
-    GUIDE.forEach(({art},index)=>{
-      const frame=document.createElement('div');
-      frame.className='cinema-shot';
-      frame.dataset.art=art;
-      const picture=new Image();
-      picture.alt='';
-      picture.decoding='async';
-      picture.fetchPriority=index===0?'high':index>3?'low':'auto';
-      picture.src='assets/story/guide/'+String(index+1).padStart(2,'0')+'.webp';
-      frame.append(picture);
-      camera.append(frame);
-      guideImages.push(picture.decode().catch(()=>{}));
-    });
-  }
-  $$('.cinema-shot').forEach(shot=>shot.classList.remove('is-current','was-current'));
-  $('#guide-cat').classList.add('hidden');
-  $('#guide-next').classList.add('hidden');
   $('#guide-door').classList.add('hidden');Chat.resetDoor();
-  $('#guide-caption').textContent='稍等一下，街燈就亮了。';
-  showScreen('guide');
-  showGuide(0);
+  $('#guide-cat').classList.add('hidden');$('#guide-next').classList.add('hidden');
+  showScreen('guide');syncGuideButtons();
+  Story.start(Chat.companion(),reduced,()=>{if(!reduced)$('#welcome-screen').classList.add('room-arrival');enterRoom()});
 }
-async function showGuide(index){
-  clearTimeout(guideTimer);
-  const run=++guideRun;
-  guidePending=true;
-  await guideImages[index];
-  if(run!==guideRun||screen!=='guide')return;
-  guidePending=false;
-  const previous=guideIndex;
-  guideIndex=index;
-  const frame=GUIDE[index];
-  const stage=$('#guide-screen');
-  stage.dataset.shot=frame.art;
-  storySound.play(frame.art);
-  $$('.cinema-shot').forEach((shot,i)=>{
-    shot.classList.toggle('is-current',i===index);
-    shot.classList.toggle('was-current',i===previous&&previous!==index&&index!==0);
-  });
-  $('#guide-door').classList.add('hidden');
-  $('#guide-caption').textContent=(Chat.companion()==='dog'&&frame.dog)||frame.caption;
-  scheduleGuide();
-}
-function scheduleGuide(){
-  clearTimeout(guideTimer);
-  const frame=GUIDE[guideIndex];
-  $('#guide-caption').classList.toggle('interlude',!frame.action&&!reduced);
+function syncGuideButtons(){
   $('#guide-sound').setAttribute('aria-pressed',String(storySound.enabled));
   $('#guide-sound').textContent=storySound.enabled?'關閉音效':'開啟音效';
   $('#guide-motion').setAttribute('aria-pressed',String(reduced));
   $('#guide-motion').textContent=reduced?'恢復動態':'減少動態';
-  $('#guide-cat').classList.toggle('hidden',frame.art!=='wait');
-  const next=$('#guide-next');
-  next.classList.toggle('hidden',!frame.action&&!reduced);
-  next.textContent=(frame.action||'下一幕')+' →';
-  if(!guidePending&&!frame.action&&!reduced){
-    if(document.activeElement===next)$('#guide-title').focus({preventScroll:true});
-    guideTimer=setTimeout(()=>showGuide(guideIndex+1),frame.duration);
-  }
 }
-function advanceGuide(){
-  if(guidePending)return;
-  if(guideIndex===GUIDE.length-1){
-    if(!reduced)$('#welcome-screen').classList.add('room-arrival');
-    enterRoom();
-    return;
-  }
-  showGuide(guideIndex+1);
-}
-$('#guide-next').onclick=advanceGuide;
+function scheduleGuide(){Story.setReduced(reduced);syncGuideButtons()}
+$('#guide-next').onclick=()=>Story.next();
 $('#guide-cat').onclick=()=>{
   $('#guide-cat').classList.add('hidden');$('#guide-next').classList.add('hidden');$('#guide-caption').textContent='';
-  Chat.doorQuestion(()=>{$('#guide-title').focus({preventScroll:true});advanceGuide()});
+  Chat.doorQuestion(()=>{$('#guide-title').focus({preventScroll:true});Story.next()});
 };
-$('#guide-skip').onclick=enterRoom;
+$('#guide-skip').onclick=()=>{Story.stop();enterRoom()};
 $('#guide-motion').onclick=()=>$('#motion-toggle').click();
 $('#guide-sound').onclick=()=>{
   if(storySound.enabled)storySound.stop();
-  else if(storySound.unlock())storySound.play($('#guide-screen').dataset.shot);
-  else {toast('這個瀏覽器目前無法播放音效。');return}
-  $('#guide-sound').setAttribute('aria-pressed',String(storySound.enabled));
-  $('#guide-sound').textContent=storySound.enabled?'關閉音效':'開啟音效';
+  else if(!storySound.unlock()){toast('這個瀏覽器目前無法播放音效。');return}
+  syncGuideButtons();
 };
 
 const leaf=(x,y,rotation=0)=>`<g transform="translate(${x} ${y}) rotate(${rotation})"><path d="M0 0 Q-17 -20 -8 -36 Q10 -25 0 0 M0 0L-6 -29" fill="currentColor" fill-opacity=".35" stroke="currentColor" stroke-width=".8"/></g>`;
