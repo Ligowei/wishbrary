@@ -19,10 +19,10 @@ $('#motion-toggle').onclick=()=>{reduced=!reduced;writeStore('reduced',reduced);
 function showScreen(name,{focus=true}={}){if(screen==='magic'&&name!=='magic')leaveMagic();if(screen==='guide'&&name!=='guide'){clearTimeout(guideTimer);guideRun++;storySound.stop()}screen=name;document.body.dataset.screen=name;$$('.screen').forEach(s=>s.classList.toggle('hidden',s.id!==name+'-screen'));$$('nav button').forEach(b=>b.classList.remove('active'));$('#nav-'+(name==='saved'?'saved':name==='about'?'about':'home')).classList.add('active');if(name==='saved')renderSaved();window.scrollTo({top:0,behavior:'instant'});if(focus){const h=$('#'+name+'-screen').querySelector('h1,h2');if(h){h.setAttribute('tabindex','-1');h.focus({preventScroll:true})}}}
 function leaveMagic(){clearTimeout(animationTimer);clearInterval(magicFramesTimer);animationTimer=null;magicFramesTimer=null}
 function home(){leaveMagic();showScreen('home')}
-$('#home-link').onclick=e=>{e.preventDefault();home()};$('#nav-home').onclick=home;$('#nav-saved').onclick=()=>{leaveMagic();showScreen('saved')};$('#nav-about').onclick=()=>{leaveMagic();showScreen('about')};$('#footer-about').onclick=()=>{leaveMagic();showScreen('about')};$('#how-button').onclick=enterRoom;
-$('#enter').onclick=startGuide;
-$('#choose-back').onclick=enterRoom;
-$('#welcome-next').onclick=()=>{renderDeck();showScreen('choose')};
+$('#home-link').onclick=e=>{e.preventDefault();home()};$('#nav-home').onclick=home;$('#nav-saved').onclick=()=>{leaveMagic();showScreen('saved')};$('#nav-about').onclick=()=>{leaveMagic();showScreen('about')};$('#footer-about').onclick=()=>{leaveMagic();showScreen('about')};$('#how-button').onclick=()=>pickCompanion('room');
+$('#enter').onclick=()=>pickCompanion('guide');
+$('#choose-back').onclick=()=>{if(window.Chat&&Chat.active()){showScreen('chat');return}enterRoom()};
+$('#welcome-next').onclick=()=>Chat.start();
 $('#welcome-screen').addEventListener('animationend',event=>{if(event.animationName==='room-arrival')$('#welcome-screen').classList.remove('room-arrival')});
 $('#leave-room').onclick=()=>showScreen('farewell');
 $('#farewell-home').onclick=home;
@@ -30,12 +30,12 @@ $('#farewell-result').onclick=()=>showScreen('result');
 
 const GUIDE = [
   { art:'crossroads', caption:'雨夜裡，你在十字路口停了一下。', duration:1500 },
-  { art:'look', caption:'路燈下，一雙琥珀色的眼睛抬了起來。', duration:1100 },
-  { art:'step', caption:'阿墨沿著人行道往前走。', duration:670 },
-  { art:'wait', caption:'阿墨：「還沒想好嗎？那就先來坐坐。」', action:'跟上阿墨' },
+  { art:'look', caption:'路燈下，一雙琥珀色的眼睛抬了起來。', dog:'路燈下，一隻黑狗搖著尾巴，抬頭看你。', duration:1100 },
+  { art:'step', caption:'阿墨沿著人行道往前走。', dog:'阿墨沿著人行道往前跑了幾步。', duration:670 },
+  { art:'wait', caption:'阿墨：「還沒想好嗎？那就先來坐坐。」', dog:'阿墨：「還沒想好嗎？那就先來坐坐！」', action:'跟上阿墨' },
   { art:'turn', caption:'你跟著阿墨拐進窄巷。', duration:1280 },
   { art:'approach', caption:'巷子深處，還亮著一盞燈。', duration:1200 },
-  { art:'key', caption:'鑰匙輕輕碰了一下木門。', duration:880 },
+  { art:'key', caption:'鑰匙輕輕碰了一下木門。', dog:'阿墨用鼻子頂了頂木門，平安鎖輕輕響了一聲。', duration:880 },
   { art:'crack', caption:'一線暖光落在門檻上。', duration:780 },
   { art:'door', caption:'阿墨在門邊等你。', action:'走進書房' }
 ];
@@ -62,6 +62,7 @@ function startGuide(){
   $$('.cinema-shot').forEach(shot=>shot.classList.remove('is-current','was-current'));
   $('#guide-cat').classList.add('hidden');
   $('#guide-next').classList.add('hidden');
+  $('#guide-door').classList.add('hidden');Chat.resetDoor();
   $('#guide-caption').textContent='稍等一下，街燈就亮了。';
   showScreen('guide');
   showGuide(0);
@@ -83,7 +84,8 @@ async function showGuide(index){
     shot.classList.toggle('is-current',i===index);
     shot.classList.toggle('was-current',i===previous&&previous!==index&&index!==0);
   });
-  $('#guide-caption').textContent=frame.caption;
+  $('#guide-door').classList.add('hidden');
+  $('#guide-caption').textContent=(Chat.companion()==='dog'&&frame.dog)||frame.caption;
   scheduleGuide();
 }
 function scheduleGuide(){
@@ -114,8 +116,8 @@ function advanceGuide(){
 }
 $('#guide-next').onclick=advanceGuide;
 $('#guide-cat').onclick=()=>{
-  $('#guide-title').focus({preventScroll:true});
-  advanceGuide();
+  $('#guide-cat').classList.add('hidden');$('#guide-next').classList.add('hidden');$('#guide-caption').textContent='';
+  Chat.doorQuestion(()=>{$('#guide-title').focus({preventScroll:true});advanceGuide()});
 };
 $('#guide-skip').onclick=enterRoom;
 $('#guide-motion').onclick=()=>$('#motion-toggle').click();
@@ -130,15 +132,15 @@ $('#guide-sound').onclick=()=>{
 const leaf=(x,y,rotation=0)=>`<g transform="translate(${x} ${y}) rotate(${rotation})"><path d="M0 0 Q-17 -20 -8 -36 Q10 -25 0 0 M0 0L-6 -29" fill="currentColor" fill-opacity=".35" stroke="currentColor" stroke-width=".8"/></g>`;
 function botanical(motif){let drawing='';if(motif==='plum'){drawing='<path d="M-5 270Q55 210 42 162T96 52M34 185L7 126M46 146L92 107M70 80L59 32" fill="none" stroke="currentColor" stroke-width="3"/>';[[20,137],[44,162],[85,112],[94,57],[59,34],[57,100]].forEach(([x,y])=>{drawing+=`<g transform="translate(${x} ${y})" fill="#ded6c7" stroke="currentColor" stroke-width=".7"><circle cx="0" cy="-6" r="6"/><circle cx="6" cy="-1" r="6"/><circle cx="3" cy="6" r="6"/><circle cx="-5" cy="5" r="6"/><circle cx="-7" cy="-2" r="6"/><circle r="2" fill="currentColor"/></g>`})}else if(motif==='crane'){drawing='<circle cx="83" cy="43" r="20" fill="#c7bda3" opacity=".65"/><path d="M23 98 Q30 75 50 82 Q70 58 49 40 Q77 45 67 77 Q76 69 98 73 Q91 93 66 98 Q72 117 55 132 Q47 114 45 100Z" fill="#ece9db" stroke="currentColor" stroke-width="1.2"/><path d="M50 84Q57 72 58 58L65 43L69 46L62 64Q63 81 58 93M68 44L82 46L68 49M55 127L43 157M59 128L61 154M37 95L19 114M43 96L24 121" stroke="currentColor" fill="none" stroke-width="1"/>';drawing+=leaf(17,265,-25)+leaf(105,290,30)}else if(motif==='pine'){drawing='<path d="M85 276Q53 209 66 170T49 92Q40 64 54 37M64 169L27 139M61 130L97 104M49 86L20 65" stroke="currentColor" stroke-width="4" fill="none"/>';[[52,39],[23,62],[51,84],[97,103],[28,138],[66,165]].forEach(([x,y])=>{drawing+=`<path d="M${x-19} ${y+5} Q${x-26} ${y-2} ${x-12} ${y-6} Q${x-10} ${y-19} ${x} ${y-11} Q${x+12} ${y-20} ${x+16} ${y-6} Q${x+30} ${y-5} ${x+23} ${y+5}Z" fill="currentColor" fill-opacity=".65" stroke="currentColor" stroke-width=".6"/>`});drawing+='<path d="M0 275L30 253L60 264L85 247L120 275" fill="none" stroke="currentColor"/>'}else if(motif==='iris'){drawing='<path d="M0 72L26 45L47 59L73 26L120 67M0 82Q40 67 60 79T120 77" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".6"/>';[[26,270],[70,286],[100,268]].forEach(([x,y])=>{drawing+=`<g transform="translate(${x} ${y})"><path d="M0 0Q-16 -40 -5 -81M0 0Q18 -45 24 -59M0 0Q-35 -40 -23 -55" stroke="currentColor" stroke-width="2" fill="none"/><path d="M-5 -81Q-30 -97 -21 -110Q-4 -110 -5 -91Q10 -114 19 -103Q23 -90 -5 -81Z" fill="currentColor" fill-opacity=".5" stroke="currentColor"/></g>`})}else{drawing='<rect width="120" height="300" fill="#526374" opacity=".82"/><circle cx="88" cy="47" r="15" fill="#ded8b8"/><circle cx="94" cy="40" r="15" fill="#60707d"/><path d="M0 274L31 244L57 258L84 219L120 264M0 289L42 265L72 279L120 248" fill="none" stroke="#c4ccb9" stroke-width="1.2"/>';[[22,35],[40,77],[12,116],[88,107],[74,162],[104,183],[30,203]].forEach(([x,y],i)=>drawing+=`<path d="M${x-3} ${y}h6M${x} ${y-3}v6" stroke="#d6cfaf" stroke-width="1"/>`);drawing+='<path d="M22 35L40 77L12 116M88 107L74 162L104 183L30 203" stroke="#c9ccb8" fill="none" opacity=".45"/>'}return `<svg viewBox="0 0 120 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style="color:var(--card-ink)">${drawing}</svg>`}
 function flowerHTML(i){const c=CATEGORIES[i];return `<div class="flower" style="--card-ink:${c.color}"><span class="tassel"></span><span class="flower-hole"></span><div class="flower-inner"><div class="flower-illustration">${botanical(c.motif)}</div><span class="flower-label">${c.name}</span><span class="flower-stamp">心</span></div></div>`}
-function renderDeck(){$('#card-deck').innerHTML=CATEGORIES.map((c,i)=>`<button type="button" class="flower-choice ${cat===i?'selected':''}" data-cat="${i}" aria-pressed="${cat===i}" aria-label="${c.name}花牌：${c.subtitle}">${flowerHTML(i)}<span class="flower-number">0${i+1} / ${c.subtitle}</span><span class="selected-mark">${cat===i?'已選擇 · '+c.name:''}</span></button>`).join('');$('#choice-caption').textContent=CATEGORIES[cat].desc;$$('[data-cat]').forEach(b=>b.onclick=()=>{cat=+b.dataset.cat;renderDeck();$('#card-deck').querySelector(`[data-cat="${cat}"]`).focus({preventScroll:true})})}
+function renderDeck(){const sug=window.Chat&&Chat.active()?Chat.suggested():null;$('#card-deck').innerHTML=CATEGORIES.map((c,i)=>`<button type="button" class="flower-choice ${cat===i?'selected':''} ${sug===i&&cat!==i?'suggested':''}" data-cat="${i}" aria-pressed="${cat===i}" aria-label="${c.name}花牌：${c.subtitle}">${flowerHTML(i)}<span class="flower-number">0${i+1} / ${c.subtitle}</span><span class="selected-mark">${cat===i?'已選擇 · '+c.name:''}</span></button>`).join('');if(cat!==null)$('#choice-caption').textContent=CATEGORIES[cat].desc;$('#choose-next').disabled=cat===null;$$('[data-cat]').forEach(b=>b.onclick=()=>{cat=+b.dataset.cat;renderDeck();$('#card-deck').querySelector(`[data-cat="${cat}"]`).focus({preventScroll:true})})}
 function prepareWrite(){$('#selected-card').innerHTML=flowerHTML(cat);$('#category-badge').textContent=CATEGORIES[cat].name+'花牌';$('#examples').innerHTML=CATEGORIES[cat].examples.map((x,i)=>`<button type="button" data-example="${i}">${escapeHTML(x.length>19?x.slice(0,18)+'…':x)}</button>`).join('');$$('[data-example]').forEach(b=>b.onclick=()=>{$('#wish').value=CATEGORIES[cat].examples[+b.dataset.example];updateInput();$('#wish').focus()});$('#input-error').textContent=''}
-$('#choose-next').onclick=()=>{prepareWrite();showScreen('write')};$('#write-back').onclick=()=>{renderDeck();showScreen('choose')};function updateInput(){$('#char-count').textContent=$('#wish').value.length+' / 500';$('#input-error').textContent=''}$('#wish').addEventListener('input',updateInput);
+$('#choose-next').onclick=()=>{if(cat===null)return;if(window.Chat&&Chat.active()){Chat.cardChosen(cat);return}prepareWrite();showScreen('write')};$('#write-back').onclick=()=>{renderDeck();showScreen('choose')};function updateInput(){$('#char-count').textContent=$('#wish').value.length+' / 500';$('#input-error').textContent=''}$('#wish').addEventListener('input',updateInput);
 function analyze(text,category){const normalized=text.normalize('NFKC').replace(/ＡＩ/gi,'AI');const scores=SCENARIOS.map((s,i)=>{const matches=s.patterns.filter(p=>(p==='AI'?/\bai\b/i.test(normalized):normalized.toLowerCase().includes(p.toLowerCase())));let score=matches.reduce((sum,p)=>sum+(p.length>=4?4:3),0);if(matches.length&&s.cat===category)score+=1;return {s,score,matches,order:i}}).filter(x=>x.matches.length).sort((a,b)=>b.score-a.score||a.order-b.order);if(!scores.length)return null;const top=scores[0];const topics=[...top.s.topics];const related=scores.slice(1).filter(x=>x.score>=top.score*.65).slice(0,1);related.forEach(r=>r.s.topics.forEach(t=>{if(!topics.includes(t))topics.push(t)}));return {scenario:top.s.id,topics,tags:[top.s.label,...related.map(x=>x.s.label)].slice(0,2),scores}}
 function candidates(a){const primary=SCENARIOS.find(s=>s.id===a.scenario);return BOOKS.map(b=>({b,score:b.topics.reduce((n,t)=>n+(t===primary.topics[0]?8:t===primary.topics[1]?6:a.topics.includes(t)?2:0),0)})).filter(x=>x.score>=6).sort((a,b)=>b.score-a.score)}
 function chooseBook(a,allowRecent=false){return candidates(a).find(x=>!skippedBooks.has(x.b.id)&&(allowRecent||!recent.includes(x.b.id)))?.b||null}
 function registerRecent(bookId){recent=[bookId,...recent.filter(id=>id!==bookId)].slice(0,10);writeStore('recent',recent)}
 function newResult(a,b){return {id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),cat,scenario:a.scenario,book:b.id,tags:a.tags,date:new Date().toISOString()}}
-function detectUrgency(text){return /自殺|自残|自殘|不想活|想死|傷害自己|杀死自己|殺死自己/.test(text)&&!/沒有.{0,3}(自殺|自殘)|不會.{0,3}(自殺|自殘)/.test(text)}
+function detectUrgency(text){return Chat.isCrisis(text)}
 $('#wish-form').onsubmit=e=>{
   e.preventDefault();
   const text=$('#wish').value.trim();
@@ -199,7 +201,7 @@ function startMagic(){
 function finishMagic(){leaveMagic();if(!current)return;registerRecent(current.book);renderResult(current);showScreen('result');$('#result-content').classList.add('result-reveal');setTimeout(()=>$('#result-content').classList.remove('result-reveal'),1400)}
 $('#skip-animation').onclick=()=>{if(screen==='magic')finishMagic()};
 function renderNoMatch(reason){current=null;$('#result-content').innerHTML=reason==='recent'?`<article class="paper no-match"><p class="eyebrow">讓每一次推薦，都有意義</p><h3>相近的書，最近已和你見過面。</h3><p>目前書庫裡，與這個問題切合的作品已在近期推薦中。我們不想用無關的書填補。你可以再補充一個具體情境，或選擇重讀其中一本相符的書。</p><div class="no-match-options"><button class="primary" id="refine">再補充一點 →</button><button class="secondary" id="allow-repeat">重讀一本相關的書</button></div></article>`:`<article class="paper no-match"><p class="eyebrow">先把問題，再靠近一點</p><h3>讓書櫃多聽懂你一些。</h3><p>目前還沒有足夠線索找到適合的書。可以再寫一件具體發生的事，或選一個接近的示例。我們會依你提供的問題配對，不只依花牌選書。</p><div class="no-match-options"><button class="primary" id="refine">回去補充心事 →</button></div><p class="micro">本版提供生活、人際、關係與職涯的閱讀探索；書庫尚未涵蓋所有問題。</p></article>`;$('#refine').onclick=()=>{prepareWrite();showScreen('write');$('#wish').focus()};if($('#allow-repeat'))$('#allow-repeat').onclick=()=>{const b=chooseBook(analysis,true);if(b){current=newResult(analysis,b);startMagic()}};showScreen('result')}
-function renderSupport(){leaveMagic();current=null;$('#result-content').innerHTML='<article class="paper no-match"><p class="eyebrow">此刻，先照顧你的安全</p><h3>這份難受，值得有真人陪你。</h3><p>謝謝你把心事說出來。如果你可能立即傷害自己，請聯絡當地緊急服務，或請可信任的人陪你前往急診。可以先傳一句：「我現在很不好受，希望你陪我一下。」</p><p>盡可能與可能傷害自己的物品保持距離，讓身邊的人知道你需要支持。這間書房無法即時監測危機，此刻先不以抽籤代替真人的陪伴。</p><button class="primary" id="support-home">回到書房</button></article>';$('#support-home').onclick=home;showScreen('result')}
+function renderSupport(){leaveMagic();current=null;$('#result-content').innerHTML='<article class="paper no-match"><p class="eyebrow">此刻，先照顧你的安全</p><h3>這份難受，值得有真人陪你。</h3><p>謝謝你把心事說出來。如果你現在有傷害自己的念頭，請找真正的人聊聊：</p><ul class="support-lines"><li><b>1925</b> 安心專線（24 小時、免付費）</li><li><b>1995</b> 生命線協談專線（24 小時）</li><li><b>1980</b> 張老師專線（週一至週六 9:00–21:30，週日 9:00–17:00）</li></ul><p>有立即危險時，請撥 <b>119</b> 或 <b>110</b>。也可以先傳一句給信任的人：「我現在很不好受，希望你陪我一下。」</p><p>盡可能與可能傷害自己的物品保持距離，讓身邊的人知道你需要支持。這間書房無法即時監測危機，此刻先不以抽籤代替真人的陪伴。</p><button class="primary" id="support-home">回到書房</button></article>';$('#support-home').onclick=home;showScreen('result')}
 function getParts(r){return {s:SCENARIOS.find(x=>x.id===r.scenario),b:BOOKS.find(x=>x.id===r.book)}}
 function isSaved(r){return saved.some(x=>x.scenario===r.scenario&&x.book===r.book)}
 function renderResult(r){current=r;const {s,b}=getParts(r);const tags=Array.isArray(r.tags)?r.tags.filter(t=>typeof t==='string').slice(0,2):[s.label];$('#result-content').innerHTML=`<div class="result-layout"><article class="paper bookmark-paper"><div class="bookmark-top"><span>${CATEGORIES[r.cat].name}花牌 / 一頁方向</span><span>✧</span></div><h3 class="bookmark-title">${s.title}</h3><p class="original-label">心事書櫃 · 原創格言</p><p class="comfort-copy">${s.comfort}</p><div class="matched-tags" aria-label="這次辨識到的主題">${tags.map(t=>`<span>${escapeHTML(t)}</span>`).join('')}</div><details><summary>格言的延伸與小故事</summary><p class="story-label">書房原創寓言 · 非作者生平或書中情節</p><p class="story">${s.story}</p><p class="story">${s.explain}</p></details><div class="small-action"><span>✎ 今天的一小步</span><p>${s.action}</p></div><div class="bookmark-actions"><button id="save-bookmark" class="primary">${isSaved(r)?'✓ 已收藏':'收藏這張書籤'}</button><button id="copy-bookmark" class="secondary">複製</button><button id="download-bookmark" class="secondary">下載文字 ↓</button></div></article><aside class="book-panel" aria-label="一本推薦書"><p class="book-eyebrow">為這個問題，遇見一本書</p><div class="book-header"><div class="book-art" style="background:linear-gradient(125deg,${b.color},#2b3c32)"><span>${b.title}</span></div><div><h3 class="book-title">${b.title}</h3><p class="book-author">${b.author}<br>${b.translator}</p><div class="book-meta">${b.publisher} · ${b.year} · 繁體中文<br>${b.isbn?'ISBN '+b.isbn:'版本請以館藏頁為準'}</div></div></div><div class="book-explanation"><h4>✧ 為什麼適合你</h4><p>這次的線索是「${escapeHTML(s.label)}」。${b.reason}</p><h4>從這裡開始閱讀</h4><p>${b.start}</p></div><button class="primary" id="find-library">⌑ 查詢圖書館館藏 <span>↗</span></button><div class="book-secondary"><button id="swap-book" class="text-button">↻ 讀過了，換一本</button><button id="wrong-book" class="text-button">不太符合我的問題</button></div><div class="source-note">書目依據：<a href="${b.source}" target="_blank" rel="noopener noreferrer">${b.sourceName} ↗</a><br>推薦理由與閱讀提示為本站撰寫；裝飾封面非實際書封。未查詢即時在架狀態。</div><div class="feedback"><span>這一頁，有靠近你的心事嗎？</span><div class="feedback-buttons">${['符合','部分符合','不符合'].map(t=>`<button data-feedback="${t}" aria-pressed="false">${t}</button>`).join('')}</div><p id="feedback-status" class="saved-info" role="status"></p></div></aside></div>`;
@@ -220,3 +222,26 @@ $('#clear-data').onclick=()=>$('#confirm-dialog').showModal();$('#cancel-clear')
 renderDeck();
 
 document.body.dataset.screen='home';
+
+/* ===== 陪伴者選擇與聊天銜接 ===== */
+window.screenName=()=>screen;
+let companionNext='guide';
+function pickCompanion(next){companionNext=next;const now=Chat.companion();$$('.companion-card').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.companion===now)));showScreen('companion')}
+$$('.companion-card').forEach(b=>b.onclick=()=>{Chat.setCompanion(b.dataset.companion);const img=$('.clarify-paper img');if(img)img.src='assets/story/companion-'+Chat.companion()+'.webp';if(companionNext==='room'){if(!reduced)$('#welcome-screen').classList.add('room-arrival');enterRoom()}else startGuide()});
+$('#companion-back').onclick=home;
+$('#chat-more').onclick=()=>Chat.startFree();
+/* 聊天結束後交給極光：以使用者選的花牌為主，聊天中明確出現的其他方向一起參考 */
+window.searchFromChat=function(all,typed){
+  const text=(all||'').trim();
+  if(detectUrgency(text)){renderSupport();return}
+  const res=text?analyze(text,cat):null;
+  const scores=res?res.scores:[];
+  const inCard=scores.filter(x=>x.s.cat===cat);
+  const DEF=['communication','intimacy','burnout','direction','uncertainty'];
+  const primary=inCard.length?inCard[0].s:SCENARIOS.find(s=>s.id===DEF[cat]);
+  const topics=[...primary.topics],tags=[primary.label];
+  const other=scores.find(x=>x.s.cat!==cat&&x.score>=3);
+  if(other){other.s.topics.forEach(t=>{if(!topics.includes(t))topics.push(t)});tags.push(other.s.label)}
+  skippedBooks=new Set();
+  useMatch({scenario:primary.id,topics,tags:tags.slice(0,2),scores});
+};
